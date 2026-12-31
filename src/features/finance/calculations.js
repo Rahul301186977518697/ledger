@@ -1,5 +1,3 @@
-/* ----------------------------- constants ----------------------------- */
-
 const CATEGORIES = ["Food", "Transport", "Housing", "Bills", "Shopping", "Entertainment", "Health", "Other"];
 
 const CATEGORY_COLOR = {
@@ -7,7 +5,6 @@ const CATEGORY_COLOR = {
   Shopping: "#C77B4F", Entertainment: "#3F6E52", Health: "#7A8C5C", Other: "#6B737C"
 };
 
-/* where money can come from (the income side of the ledger) */
 const SOURCES = ["Salary", "Side hustle", "Refund", "Gift", "Interest", "Other"];
 
 /* colors for user-added categories — picked by name hash so a category keeps
@@ -21,8 +18,6 @@ function strHash(s) {
 const catColor = (c) => CATEGORY_COLOR[c] || CUSTOM_PALETTE[strHash(c) % CUSTOM_PALETTE.length];
 
 const DAY_MS = 86400000;
-
-/* ----------------------------- helpers ----------------------------- */
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fmt = (n) => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString();

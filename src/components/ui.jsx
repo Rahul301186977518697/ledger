@@ -59,8 +59,6 @@ function NumField({ label, value, onChange, prefix = "$", placeholder, onKeyDown
   );
 }
 
-/* ----------------------------- shared AI bits ----------------------------- */
-
 function AiFieldError({ err }) {
   if (!err) return null;
   return (

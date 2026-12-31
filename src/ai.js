@@ -1,3 +1,6 @@
+import { notifyStorageWarning } from "./features/finance/storage.js";
+import { localDateString } from "./features/finance/calculations.js";
+
 /* -------------------------------------------------------------------------
    The AI brain for Ledger — talks to OpenRouter with a strict daily budget.
 
@@ -24,19 +27,22 @@ const REQUEST_TIMEOUT = 18000;
 const CACHE_TTL = 24 * 3600 * 1000;
 const CACHE_CAP = 120;
 
-/* ----------------------------- tiny localStorage ----------------------------- */
-
 function lsGet(key, fallback) {
   try {
     const raw = window.localStorage.getItem(key);
     return raw === null ? fallback : JSON.parse(raw);
-  } catch { return fallback; }
+  } catch {
+    notifyStorageWarning(`Could not read saved ${key === CONFIG_STORAGE_KEY ? "AI settings" : "AI data"}. The saved data has not been changed.`);
+    return fallback;
+  }
 }
 function lsSet(key, value) {
-  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* best effort */ }
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    notifyStorageWarning(`Could not save ${key === CONFIG_STORAGE_KEY ? "AI settings" : "AI data"}. This change may be lost when you close or refresh the app.`);
+  }
 }
-
-/* ----------------------------- config ----------------------------- */
 
 export function aiGetConfig() {
   try { window.localStorage.removeItem(LEGACY_CONFIG_STORAGE_KEY); } catch { /* best effort */ }
@@ -47,8 +53,6 @@ export function aiSetConfig(patch) {
   lsSet(CONFIG_STORAGE_KEY, next);
   return next;
 }
-
-/* ----------------------------- daily usage ----------------------------- */
 
 const utcDay = () => new Date().toISOString().slice(0, 10);
 
@@ -66,8 +70,6 @@ function recordUse(kind) {
 }
 
 export const aiRemaining = () => Math.max(0, AI_LIMIT - aiUsage().count);
-
-/* ----------------------------- cache ----------------------------- */
 
 function hashStr(s) {
   let h = 5381;
@@ -92,8 +94,6 @@ function cacheSet(k, data) {
 
 /* parallel views asking the same question share one request */
 const inflight = {};
-
-/* ----------------------------- core request ----------------------------- */
 
 function extractJSON(text) {
   if (!text) return null;
@@ -213,8 +213,6 @@ async function chatJSON(kind, system, user, { maxTokens = 1600, temperature = 0.
   return { data: await inflight[cacheKey], cached: false };
 }
 
-/* ----------------------------- personas ----------------------------- */
-
 const VALIDATOR_SYSTEM =
   "You are the careful validation brain of a personal-finance ledger app used by one person for their own money. " +
   "For each field you are given, judge whether the typed value is realistic for that kind of entry in everyday personal finance. " +
@@ -251,12 +249,10 @@ const REVIEW_SYSTEM =
   "Respond with ONLY compact JSON, no markdown fences: " +
   '{"summary":string,"captions":{"category":string,"trend":string,"daily":string},"notes":[{"title":string,"detail":string,"severity":string}]}';
 
-/* ----------------------------- endpoints ----------------------------- */
-
 /* Validate a batch of user-entered fields. fields: [{name,label,value,kind}] */
 export async function aiValidate(fields, context = {}) {
   const payload = {
-    today: new Date().toISOString().slice(0, 10),
+    today: localDateString(),
     currency: "USD",
     ...context,
     fields
@@ -286,11 +282,10 @@ const VERDICT_BANDS = [
 ];
 const clamp01 = (n) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0.5));
 
-/* The worth-it verdict for one purchase. Falls back conceptually to the
-   caller: throws (quota/network/badjson) and App.jsx uses its local engine. */
+/* Throws on quota, network, or response errors; BuyAnalysis uses its local engine. */
 export async function aiWorthIt({ item, category, amount, want, labels, computed }) {
   const payload = {
-    today: new Date().toISOString().slice(0, 10),
+    today: localDateString(),
     currency: "USD",
     item, category, amount, want,
     factorLabels: labels,

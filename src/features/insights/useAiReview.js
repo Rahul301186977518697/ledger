@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { aiMonthReview } from "../../ai.js";
-import { categoryTotals, computeRisk, getMonthExpenses, monthLabel, sameMonth, sum } from "../finance/calculations.js";
+import { categoryTotals, computeRisk, getMonthExpenses, localDateString, monthLabel, sameMonth, sum } from "../finance/calculations.js";
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -13,7 +13,7 @@ function buildReviewPayload(expenses, goals, settings, income = []) {
     .slice(0, 30)
     .map((e) => ({ d: e.date, c: e.category, a: r2(e.amount), n: (e.note || "").slice(0, 60) }));
   return {
-    today: now.toISOString().slice(0, 10),
+    today: localDateString(now),
     month: monthLabel(now),
     budget: r2(risk.budget),
     spent: r2(risk.spent),

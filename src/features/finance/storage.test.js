@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
+import { aiSetConfig } from "../../ai.js";
 import { loadKey, saveKey, STORAGE_WARNING_EVENT } from "./storage.js";
 
 const originalWindow = globalThis.window;
@@ -40,4 +41,21 @@ test("saveKey warns when browser storage rejects a write", async () => {
 
   assert.equal(warnings[0].type, STORAGE_WARNING_EVENT);
   assert.match(warnings[0].detail, /Could not save expenses/);
+});
+
+test("saving AI settings warns when browser storage rejects a write", () => {
+  const warnings = [];
+  globalThis.window = {
+    localStorage: {
+      getItem: () => null,
+      removeItem: () => {},
+      setItem: () => { throw new Error("storage full"); }
+    },
+    dispatchEvent: (event) => warnings.push(event)
+  };
+
+  aiSetConfig({ key: "test-key" });
+
+  assert.equal(warnings[0].type, STORAGE_WARNING_EVENT);
+  assert.match(warnings[0].detail, /Could not save AI settings/);
 });

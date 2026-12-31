@@ -45,7 +45,6 @@ function analyzePurchase({ amount, category, item, want = 3 }, expenses, goals, 
   });
   const worstGoalDelay = goalImpacts.reduce((m, g) => (g.delayDays && g.delayDays > (m?.delayDays || 0) ? g : m), null);
 
-  /* ---- factor scores: 0 (bad) → 1 (great) ---- */
   const noBudget = risk.budget <= 0;
   const dailyAllowance = noBudget ? null : Math.max(0, remainingBudget) / daysLeft;
 
@@ -91,7 +90,6 @@ function analyzePurchase({ amount, category, item, want = 3 }, expenses, goals, 
   ];
   const score = Math.round(FACTORS.reduce((s, f) => s + f.w * f.v, 0) * 100);
 
-  /* ---- verdict: considered, not a knee-jerk yes ---- */
   let verdict, tone;
   if (noBudget) { verdict = "Hard to say yet"; tone = "unset"; }
   else if (score >= 80) { verdict = "Worth it"; tone = "low"; }
@@ -100,7 +98,6 @@ function analyzePurchase({ amount, category, item, want = 3 }, expenses, goals, 
   else if (score >= 35) { verdict = "Hold off"; tone = "high"; }
   else { verdict = "Not this month"; tone = "over"; }
 
-  /* ---- suggested wait (rule-of-thumb cooling-off) ---- */
   let waitDays = 0;
   if (!noBudget && score < 80) {
     if (dailyAllowance !== null && amt > dailyAllowance * 3) waitDays = 3;
@@ -108,7 +105,6 @@ function analyzePurchase({ amount, category, item, want = 3 }, expenses, goals, 
     else if (score < 65) waitDays = 1;
   }
 
-  /* ---- the advice: personal, about THIS item, THIS cost, THIS budget ---- */
   const advice = [];
   const name = (item || "").trim();
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -152,7 +148,6 @@ function analyzePurchase({ amount, category, item, want = 3 }, expenses, goals, 
     advice.splice(6);
   }
 
-  /* ---- one-sentence bottom line ---- */
   let headline;
   if (noBudget) headline = "Set a budget first — then ask me again.";
   else if (remainingBudget < 0) headline = `${name ? cap(name) : "This purchase"} is next-month money — this month is already spent.`;

@@ -92,7 +92,6 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
         setEntryErrs(errs);
         return;
       }
-      // quota / offline — the basic checks already ran at addEntry
       setFinishNote(e.code === "quota" ? "The AI's daily requests are used up — opening your ledger with the basic checks." : "Couldn't reach the AI — opening your ledger with the basic checks.");
       setTimeout(done, 1600);
     } finally { setCheckingEntries(false); }

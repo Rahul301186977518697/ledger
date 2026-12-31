@@ -27,7 +27,6 @@ function detectTrends(expenses, income = [], now = new Date()) {
     });
   }
 
-  // category month-over-month
   const curCat = categoryTotals(thisMonth);
   const prevCat = categoryTotals(lastMonth);
   [...new Set([...Object.keys(prevCat), ...Object.keys(curCat)])].forEach((c) => {
@@ -40,7 +39,6 @@ function detectTrends(expenses, income = [], now = new Date()) {
     }
   });
 
-  // money in vs money out (only when the user logs income)
   const inTotal = sum(getMonthExpenses(income, now), "amount");
   if (inTotal > 0) {
     const net = inTotal - sum(thisMonth, "amount");
@@ -51,7 +49,6 @@ function detectTrends(expenses, income = [], now = new Date()) {
     });
   }
 
-  // small frequent purchases
   const small = thisMonth.filter((e) => Number(e.amount) < 10);
   const smallSum = sum(small, "amount");
   if (small.length >= 8) {
@@ -61,7 +58,6 @@ function detectTrends(expenses, income = [], now = new Date()) {
     });
   }
 
-  // spending streak
   const uniqueDays = [...new Set(thisMonth.map((e) => e.date))].sort();
   let streak = 0, maxStreak = 0;
   for (let i = 0; i < uniqueDays.length; i++) {
