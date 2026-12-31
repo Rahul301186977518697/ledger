@@ -28,6 +28,12 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const fmt = (n) => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString();
 const fmt2 = (n) => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
 const daysInMonth = (d) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+const localDateString = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
 const sameMonth = (dateStr, ref) => {
   const d = new Date(dateStr + "T00:00:00");
   return d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth();
@@ -81,4 +87,4 @@ function computeGoalStatus(goal, now = new Date()) {
 }
 
 
-export { CATEGORIES, CATEGORY_COLOR, CUSTOM_PALETTE, DAY_MS, SOURCES, catColor, categoryTotals, computeGoalStatus, computeRisk, daysInMonth, fmt, fmt2, getMonthExpenses, monthLabel, sameMonth, strHash, sum, uid };
+export { CATEGORIES, CATEGORY_COLOR, CUSTOM_PALETTE, DAY_MS, SOURCES, catColor, categoryTotals, computeGoalStatus, computeRisk, daysInMonth, fmt, fmt2, getMonthExpenses, localDateString, monthLabel, sameMonth, strHash, sum, uid };

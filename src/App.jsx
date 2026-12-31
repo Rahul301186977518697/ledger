@@ -11,7 +11,7 @@ import { aiValidate, aiWorthIt, aiMonthReview, aiUsage, aiGetConfig, aiSetConfig
 
 import {
   CATEGORIES, DAY_MS, SOURCES, categoryTotals, computeGoalStatus, computeRisk,
-  catColor, daysInMonth, fmt, fmt2, getMonthExpenses, monthLabel, sameMonth, sum, uid
+  catColor, daysInMonth, fmt, fmt2, getMonthExpenses, localDateString, monthLabel, sameMonth, sum, uid
 } from "./features/finance/calculations.js";
 import { analyzePurchase, WANT_LEVELS } from "./features/advisor/purchaseAnalysis.js";
 
@@ -533,7 +533,7 @@ function modeBtn(selected) {
 function ExpenseForm({ addExpense, cats }) {
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("Food");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => localDateString());
   const [note, setNote] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -622,7 +622,7 @@ function IncomeForm({ addIncome }) {
   const [amount, setAmount] = useState("");
   const [source, setSource] = useState("");
   const [other, setOther] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => localDateString());
   const [note, setNote] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [checking, setChecking] = useState(false);

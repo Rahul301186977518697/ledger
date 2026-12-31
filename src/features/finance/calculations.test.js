@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { computeGoalStatus, computeRisk } from "./calculations.js";
+import { computeGoalStatus, computeRisk, localDateString } from "./calculations.js";
+
+test("localDateString uses the date's local calendar fields", () => {
+  const date = new Date(2025, 0, 2, 0, 15);
+
+  assert.equal(localDateString(date), "2025-01-02");
+});
 
 test("computeRisk totals expenses for the selected month and projects the pace", () => {
   const now = new Date(2025, 2, 15, 12);
