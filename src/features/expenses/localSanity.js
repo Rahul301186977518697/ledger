@@ -1,4 +1,4 @@
-const localSanity = function localSanity(fields) {
+const localSanity = function localSanity(fields, currency = "USD") {
   const out = {};
   const reject = (name, reason) => { out[name] = { verdict: "reject", reason, suggestion: "" }; };
   fields.forEach((f) => {
@@ -6,7 +6,7 @@ const localSanity = function localSanity(fields) {
     if (f.kind === "money" || f.kind === "monthly-money") {
       const n = Number(v);
       if (!v || !Number.isFinite(n) || n < 0) reject(f.name, "that number isn't a usable amount");
-      else if (n >= 10000000) reject(f.name, "that's ten million dollars or more — no personal entry is that big, it's almost certainly a typo");
+      else if (n >= 10000000) reject(f.name, `that's ten million ${currency === "INR" ? "rupees" : "dollars"} or more — no personal entry is that big, it's almost certainly a typo`);
     } else if (f.kind === "date") {
       const d = new Date(v + "T00:00:00");
       const maxY = new Date().getFullYear() + 2;

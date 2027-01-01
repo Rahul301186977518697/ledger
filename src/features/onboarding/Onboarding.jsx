@@ -2,11 +2,13 @@ import { useState } from "react";
 import { ArrowRight, CheckCircle2, Loader2, PlusCircle, Trash2, Wallet } from "lucide-react";
 import { aiValidate } from "../../ai.js";
 import { AiFieldError, Card, GLOBAL_CSS, NumField, StorageWarning, btnStyle, iconBtnStyle, inputStyle } from "../../components/ui.jsx";
-import { catColor, daysInMonth, fmt, fmt2, localDateString, monthLabel, sum, uid } from "../finance/calculations.js";
+import { catColor, daysInMonth, localDateString, monthLabel, sum, uid } from "../finance/calculations.js";
 import { localSanity } from "../expenses/localSanity.js";
 import { useMedia } from "../../hooks/useMedia.js";
+import { useCurrency } from "../finance/CurrencyContext.jsx";
 
 function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, storageWarning, dismissStorageWarning }) {
+  const currencyContext = useCurrency();
   const now = new Date();
   const pad2 = (x) => String(x).padStart(2, "0");
   const todayStr = localDateString(now);
@@ -18,7 +20,7 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
 
   const phone = useMedia("(max-width: 700px)");
   const [step, setStep] = useState(1);
-  const [budget, setBudget] = useState(initialBudget ? String(initialBudget) : "");
+  const [budget, setBudget] = useState(initialBudget ? String(currencyContext.fromBase(initialBudget)) : "");
   const [entries, setEntries] = useState(() => (initialExpenses || []).map((e) => ({ ...e })));
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("Food");
@@ -31,14 +33,14 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
   const [entryErrs, setEntryErrs] = useState({});
   const [finishNote, setFinishNote] = useState(null);
 
-  const budgetNum = Number(budget) || 0;
+  const budgetNum = currencyContext.toBase(Number(budget) || 0);
   const dailyAllowance = budgetNum > 0 ? budgetNum / daysLeft : 0;
   const total = sum(entries, "amount");
 
   const addEntry = () => {
     const amt = Number(amount);
     if (!amt || amt <= 0 || !Number.isFinite(amt)) return;
-    setEntries((prev) => [...prev, { id: uid(), amount: amt, category, date: date || todayStr, note: note.trim() }]);
+    setEntries((prev) => [...prev, { id: uid(), amount: currencyContext.toBase(amt), category, date: date || todayStr, note: note.trim() }]);
     setAmount(""); setNote(""); setCategory("Food"); setDate(todayStr);
   };
 
@@ -52,12 +54,12 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
     try {
       const { results } = await aiValidate(
         [{ name: "budget", label: "Total monthly budget", value: budget, kind: "monthly-money" }],
-        { month: monthLabel(now), daysLeft }
+        { month: monthLabel(now), daysLeft, currency: currencyContext.currency }
       );
       if (results.budget?.verdict === "reject") setBudgetErr(results.budget);
       else setStep(2);
     } catch (e) {
-      const localBad = localSanity([{ name: "budget", label: "Total monthly budget", value: budget, kind: "monthly-money" }]);
+      const localBad = localSanity([{ name: "budget", label: "Total monthly budget", value: budget, kind: "monthly-money" }], currencyContext.currency);
       if (localBad.budget) { setBudgetErr(localBad.budget); return; }
       setAiNote(e.code === "quota" ? "The AI's daily requests are used up — moving on with the basic check." : "Couldn't reach the AI — moving on with the basic check.");
       setStep(2);
@@ -69,13 +71,13 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
     setCheckingEntries(true); setEntryErrs({}); setFinishNote(null);
     const fields = [];
     entries.forEach((e) => {
-      fields.push({ name: e.id, label: `Amount for "${e.note || e.category}"`, value: String(e.amount), kind: "money" });
+      fields.push({ name: e.id, label: `Amount for "${e.note || e.category}"`, value: String(currencyContext.fromBase(e.amount)), kind: "money" });
       if (e.note) fields.push({ name: e.id + ":note", label: "Note text", value: e.note, kind: "text" });
     });
     const done = () => onDone({ budget: budgetNum, expenses: entries });
     try {
       if (fields.length) {
-        const { results } = await aiValidate(fields, { month: monthLabel(now) });
+        const { results } = await aiValidate(fields, { month: monthLabel(now), currency: currencyContext.currency });
         const errs = {};
         let bad = false;
         Object.entries(results).forEach(([name, r]) => {
@@ -85,7 +87,7 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
       }
       done();
     } catch (e) {
-      const localBad = localSanity(fields);
+      const localBad = localSanity(fields, currencyContext.currency);
       if (Object.keys(localBad).length) {
         const errs = {};
         Object.keys(localBad).forEach((name) => { errs[name.split(":")[0]] = localBad[name]; });
@@ -149,7 +151,7 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
             </div>
             {budgetNum > 0 && !budgetErr && (
               <div className="fade-in" style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 14, color: "#3F6E52", marginTop: 10, }}>
-                That's about {fmt(dailyAllowance)} a day for the {daysLeft} days left
+                That's about {currencyContext.fmt(dailyAllowance)} a day for the {daysLeft} days left
               </div>
             )}
 
@@ -221,7 +223,7 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
                       </div>
                       <div style={{ display: "flex", gap: 10, color: "#4B535C", alignItems: "center" }}>
                         <span>{e.date}</span>
-                        <span style={{ fontVariantNumeric: "tabular-nums", color: "#1F2328" }}>{fmt2(Number(e.amount))}</span>
+                        <span style={{ fontVariantNumeric: "tabular-nums", color: "#1F2328" }}>{currencyContext.fmt2(Number(e.amount))}</span>
                         <button onClick={() => setEntries((prev) => prev.filter((x) => x.id !== e.id))} style={iconBtnStyle} aria-label="remove entry"><Trash2 size={13} /></button>
                       </div>
                     </div>
@@ -231,7 +233,7 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
                 <div className="scrap" style={{ background: "#F6F7F8", border: "1px solid #DDE1E5", borderRadius: 6, padding: "10px 14px", marginTop: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
                     <span style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 14, color: "#4B535C", fontWeight: 600 }}>So far this month</span>
-                    <span style={{ fontVariantNumeric: "tabular-nums", fontSize: 17, color: "#1F2328" }}>{fmt2(total)}</span>
+                    <span style={{ fontVariantNumeric: "tabular-nums", fontSize: 17, color: "#1F2328" }}>{currencyContext.fmt2(total)}</span>
                   </div>
                   {budgetNum > 0 && (
                     <>
@@ -239,7 +241,7 @@ function Onboarding({ firstRun, initialBudget, initialExpenses, onDone, cats, st
                         <div style={{ height: "100%", width: `${Math.min(100, (total / budgetNum) * 100)}%`, background: total > budgetNum ? "#A23E34" : "#3F6E52", borderRadius: 6 }} />
                       </div>
                       <div style={{ fontSize: 12.5, color: "#6B737C", marginTop: 5 }}>
-                        {fmt2(total)} of your {fmt(budgetNum)} budget
+                        {currencyContext.fmt2(total)} of your {currencyContext.fmt(budgetNum)} budget
                       </div>
                     </>
                   )}

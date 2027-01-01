@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, PlusCircle, Trash2 } from "lucide-react";
 import { aiGetConfig, aiSetConfig, aiUsage, aiValidate, AI_LIMIT } from "../../ai.js";
-import { AiFieldError, Card, NumField, SectionTitle, btnStyle, iconBtnStyle, inputStyle, labelStyle } from "../../components/ui.jsx";
+import { AiFieldError, BaseNumField, Card, SectionTitle, btnStyle, iconBtnStyle, inputStyle, labelStyle } from "../../components/ui.jsx";
 import { CATEGORIES, catColor } from "../finance/calculations.js";
 import { localSanity } from "../expenses/localSanity.js";
+import { useCurrency } from "../finance/CurrencyContext.jsx";
 
 const AI_MODEL_SUGGESTIONS = [
   "google/gemma-4-31b-it:free",
@@ -67,6 +68,7 @@ function AiPanel() {
 }
 
 function SettingsView({ settings, updateSettings, resetAll, onRedoSetup, cats, addCategory, removeCategory }) {
+  const { currency, rate, rateDate, rateStatus, rateError, selectCurrency, refreshRate, fromBase } = useCurrency();
   const [local, setLocal] = useState(settings);
   const [checking, setChecking] = useState(false);
   const [errs, setErrs] = useState({});
@@ -74,17 +76,26 @@ function SettingsView({ settings, updateSettings, resetAll, onRedoSetup, cats, a
   const [newCat, setNewCat] = useState("");
   const [catChecking, setCatChecking] = useState(false);
   const [catErr, setCatErr] = useState(null);
+  const [currencyChecking, setCurrencyChecking] = useState(false);
   useEffect(() => setLocal(settings), [settings]);
+
+  const changeCurrency = async (event) => {
+    const next = event.target.value;
+    if (currencyChecking) return;
+    setCurrencyChecking(true);
+    await selectCurrency(next);
+    setCurrencyChecking(false);
+  };
 
   const save = async () => {
     if (checking) return;
     setChecking(true); setErrs({});
     const fields = [];
-    if (String(local.monthlyBudget ?? "").trim() !== "") fields.push({ name: "monthlyBudget", label: "Monthly budget", value: String(local.monthlyBudget), kind: "monthly-money" });
-    if (String(local.monthlyIncome ?? "").trim() !== "") fields.push({ name: "monthlyIncome", label: "Monthly income", value: String(local.monthlyIncome), kind: "monthly-money" });
-    if (String(local.hourlyWage ?? "").trim() !== "") fields.push({ name: "hourlyWage", label: "Hourly wage", value: String(local.hourlyWage), kind: "money" });
+    if (String(local.monthlyBudget ?? "").trim() !== "") fields.push({ name: "monthlyBudget", label: "Monthly budget", value: String(fromBase(local.monthlyBudget)), kind: "monthly-money" });
+    if (String(local.monthlyIncome ?? "").trim() !== "") fields.push({ name: "monthlyIncome", label: "Monthly income", value: String(fromBase(local.monthlyIncome)), kind: "monthly-money" });
+    if (String(local.hourlyWage ?? "").trim() !== "") fields.push({ name: "hourlyWage", label: "Hourly wage", value: String(fromBase(local.hourlyWage)), kind: "money" });
     Object.entries(local.categoryBudgets || {}).forEach(([c, v]) => {
-      if (String(v ?? "").trim() !== "") fields.push({ name: "cat-" + c, label: `${c} category limit`, value: String(v), kind: "monthly-money" });
+      if (String(v ?? "").trim() !== "") fields.push({ name: "cat-" + c, label: `${c} category limit`, value: String(fromBase(v)), kind: "monthly-money" });
     });
     const commit = () => {
       updateSettings(local);
@@ -93,13 +104,13 @@ function SettingsView({ settings, updateSettings, resetAll, onRedoSetup, cats, a
     };
     try {
       if (fields.length) {
-        const { results } = await aiValidate(fields);
+        const { results } = await aiValidate(fields, { currency });
         const bad = Object.fromEntries(Object.entries(results).filter(([, r]) => r.verdict === "reject"));
         if (Object.keys(bad).length) { setErrs(bad); return; }
       }
       commit();
     } catch (e) {
-      const localBad = localSanity(fields);
+      const localBad = localSanity(fields, currency);
       if (Object.keys(localBad).length) { setErrs(localBad); return; }
       commit();
       setSavedNote(e.code === "quota" ? "Saved — AI quota used up, basic checks only." : "Saved — AI unreachable, basic checks only.");
@@ -120,7 +131,7 @@ function SettingsView({ settings, updateSettings, resetAll, onRedoSetup, cats, a
       addCategory(name);
       setNewCat("");
     } catch {
-      // AI unreachable or out of requests — the local checks above already passed
+      // Keep local category checks available offline.
       addCategory(name);
       setNewCat("");
     } finally { setCatChecking(false); }
@@ -129,18 +140,40 @@ function SettingsView({ settings, updateSettings, resetAll, onRedoSetup, cats, a
   return (
     <div>
       <SectionTitle title="Settings" sub="These numbers drive the pace check and the 'should I buy this?' math — the AI double-checks each one when you save." />
+      <Card style={{ maxWidth: 520, marginBottom: 16 }}>
+        <label style={labelStyle()}>Display currency
+          <select value={currency} onChange={changeCurrency} disabled={currencyChecking} style={inputStyle()}>
+            <option value="USD">USD — US Dollar</option>
+            <option value="INR">INR — Indian Rupee</option>
+          </select>
+        </label>
+        <div style={{ fontSize: 12.5, color: "#6B737C", marginTop: 8 }}>
+          {rateDate
+            ? `1 USD = ${rate.toFixed(2)} INR · rate date ${rateDate}${rateStatus === "stale" ? " · using the last saved rate" : ""}`
+            : rateStatus === "loading" ? "Loading the USD/INR exchange rate…"
+              : "INR selection needs an exchange rate. Your saved amounts stay in USD."}
+        </div>
+        {rateError && (
+          <div role="alert" style={{ fontSize: 12.5, color: "#8C3323", marginTop: 6 }}>
+            {rateError} {rateStatus === "stale" && "Using the last saved rate."}
+          </div>
+        )}
+        <button onClick={refreshRate} disabled={rateStatus === "loading"} style={{ ...btnStyle("ghost"), marginTop: 4 }}>
+          {rateStatus === "loading" ? "Updating rate…" : "Refresh exchange rate"}
+        </button>
+      </Card>
       <Card className="rise d1" style={{ maxWidth: 520 }}>
         <div style={{ display: "grid", gap: 16 }}>
           <div>
-            <NumField label="Monthly budget" value={local.monthlyBudget} onChange={(v) => setLocal({ ...local, monthlyBudget: v })} />
+            <BaseNumField label="Monthly budget" value={local.monthlyBudget} onChange={(v) => setLocal({ ...local, monthlyBudget: v })} />
             <AiFieldError err={errs.monthlyBudget} />
           </div>
           <div>
-            <NumField label="Monthly income (optional)" value={local.monthlyIncome} onChange={(v) => setLocal({ ...local, monthlyIncome: v })} />
+            <BaseNumField label="Monthly income (optional)" value={local.monthlyIncome} onChange={(v) => setLocal({ ...local, monthlyIncome: v })} />
             <AiFieldError err={errs.monthlyIncome} />
           </div>
           <div>
-            <NumField label="Hourly wage (optional, refines 'hours of work')" value={local.hourlyWage} onChange={(v) => setLocal({ ...local, hourlyWage: v })} />
+            <BaseNumField label="Hourly wage (optional, refines 'hours of work')" value={local.hourlyWage} onChange={(v) => setLocal({ ...local, hourlyWage: v })} />
             <AiFieldError err={errs.hourlyWage} />
           </div>
           <div>
@@ -177,12 +210,8 @@ function SettingsView({ settings, updateSettings, resetAll, onRedoSetup, cats, a
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               {cats.map((c) => (
                 <div key={c}>
-                  <label style={{ fontSize: 13, color: "#4B535C" }}>
-                    {c}
-                    <input type="number" style={{ ...inputStyle(), padding: "6px 8px", marginTop: 3 }}
-                      value={local.categoryBudgets?.[c] || ""}
-                      onChange={(e) => setLocal({ ...local, categoryBudgets: { ...local.categoryBudgets, [c]: e.target.value } })} />
-                  </label>
+                  <BaseNumField label={c} value={local.categoryBudgets?.[c] ?? ""} placeholder="0.00"
+                    onChange={(value) => setLocal({ ...local, categoryBudgets: { ...local.categoryBudgets, [c]: value } })} />
                   <AiFieldError err={errs["cat-" + c]} />
                 </div>
               ))}

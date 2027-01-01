@@ -36,6 +36,11 @@ browser's local storage. There is no app backend. If the browser rejects a
 read or write, Ledger displays a warning; clearing this site's browser data
 removes the saved ledger.
 
+Choose USD or INR in **Settings**. Existing amounts stay stored in USD and are
+converted for display and entry using a daily cached exchange rate. The app
+uses the Frankfurter public rate service; INR selection requires a cached or
+retrievable rate.
+
 AI features use OpenRouter and are optional. To enable them, open **Settings**,
 enter an OpenRouter API key and a model ID available in the OpenRouter catalog,
 then save. The default model is `google/gemma-4-31b-it:free`. The key stays in

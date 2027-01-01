@@ -12,6 +12,7 @@ import { useMedia } from "./hooks/useMedia.js";
 import { GLOBAL_CSS, StorageWarning } from "./components/ui.jsx";
 import { CATEGORIES } from "./features/finance/calculations.js";
 import { loadKey, saveKey, STORAGE_WARNING_EVENT } from "./features/finance/storage.js";
+import { useCurrency } from "./features/finance/CurrencyContext.jsx";
 
 const TABS = [
   { id: "dashboard", label: "Home", short: "Home", icon: Home },
@@ -35,6 +36,7 @@ function App() {
   const [returningUser, setReturningUser] = useState(false);
   const [addMode, setAddMode] = useState("expense");
   const [storageWarning, setStorageWarning] = useState("");
+  const { ready: currencyReady } = useCurrency();
   const phone = useMedia("(max-width: 700px)");
   const goTab = useCallback((id) => { setTab(id); window.scrollTo(0, 0); }, []);
   const goAdd = useCallback((mode) => { setAddMode(mode || "expense"); setTab("add"); window.scrollTo(0, 0); }, []);
@@ -101,9 +103,9 @@ function App() {
     setSettings(blank);
     saveKey("finance:expenses", []); saveKey("finance:goals", []); saveKey("finance:income", []); saveKey("finance:settings", blank);
     saveKey("finance:onboarded", false);
-    setReturningUser(false); // forget we've met — the wizard shows the original first-run page, empty fields included
+    setReturningUser(false); // Restore the first-run onboarding state.
     setNeedsSetup(true);
-    setTab("dashboard"); // once all the info is entered, you land back on Home, like a fresh start
+    setTab("dashboard"); // Return to Home after setup.
     window.scrollTo(0, 0);
   }, []);
   const finishOnboarding = useCallback(({ budget, expenses: entries }) => {
@@ -121,7 +123,7 @@ function App() {
   }, []);
   const redoSetup = useCallback(() => setNeedsSetup(true), []);
 
-  if (loading) {
+  if (loading || !currencyReady) {
     return (
       <div className="paper-bg" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100vh", color: "#4B535C", padding: 16 }}>
         <style>{GLOBAL_CSS}</style>

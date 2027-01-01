@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import { AlertTriangle, Info, Loader2 } from "lucide-react";
 import { AI_LIMIT } from "../ai.js";
 import { useMedia } from "../hooks/useMedia.js";
+import { useCurrency } from "../features/finance/CurrencyContext.jsx";
 
 function ToneBadge({ tone, children }) {
   const map = {
@@ -42,20 +44,51 @@ function SectionTitle({ eyebrow, title, sub }) {
   );
 }
 
-function NumField({ label, value, onChange, prefix = "$", placeholder, onKeyDown }) {
+function NumField({ label, value, onChange, prefix, placeholder, onKeyDown, onFocus, onBlur, style }) {
+  const { symbol } = useCurrency();
+  const shownPrefix = prefix === undefined ? symbol : prefix;
   return (
     <label style={{ display: "block", fontSize: 13.5, color: "#4B535C", fontWeight: 600 }}>
       {label}
       <div className="ledger-line" style={{ display: "flex", alignItems: "center", marginTop: 6, border: "1px solid #C3C9D0", borderRadius: 6, background: "#fff", padding: "0 10px" }}>
-        {prefix && <span style={{ color: "#6B737C", fontVariantNumeric: "tabular-nums" }}>{prefix}</span>}
+        {shownPrefix && <span style={{ color: "#6B737C", fontVariantNumeric: "tabular-nums" }}>{shownPrefix}</span>}
         <input
           type="number" value={value} placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
-          style={{ border: "none", outline: "none", padding: "9px 8px", width: "100%", fontVariantNumeric: "tabular-nums", fontSize: 15, background: "transparent" }}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          style={{ border: "none", outline: "none", padding: "9px 8px", width: "100%", fontVariantNumeric: "tabular-nums", fontSize: 15, background: "transparent", ...style }}
         />
       </div>
     </label>
+  );
+}
+
+function BaseNumField({ value, onChange, ...props }) {
+  const { fromBase, toBase } = useCurrency();
+  const onBlur = props.onBlur;
+  const displayValue = value === "" || value == null ? "" : String(Number(fromBase(value).toFixed(2)));
+  const [draft, setDraft] = useState(displayValue);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setDraft(displayValue);
+  }, [displayValue, focused]);
+  return (
+    <NumField
+      {...props}
+      value={draft}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        setFocused(false);
+        if (onBlur) onBlur(event);
+      }}
+      onChange={(next) => {
+        setDraft(next);
+        if (next === "") onChange("");
+        else if (Number.isFinite(Number(next))) onChange(String(toBase(next)));
+      }}
+    />
   );
 }
 
@@ -140,4 +173,4 @@ const GLOBAL_CSS = `
   @media (max-width: 700px) { input, select, textarea { font-size: 16px !important; } }
 `;
 
-export { AiBusyLine, AiFieldError, AiQuotaNote, Card, GLOBAL_CSS, NumField, SectionTitle, StorageWarning, ToneBadge, btnStyle, iconBtnStyle, inputStyle, labelStyle };
+export { AiBusyLine, AiFieldError, AiQuotaNote, BaseNumField, Card, GLOBAL_CSS, NumField, SectionTitle, StorageWarning, ToneBadge, btnStyle, iconBtnStyle, inputStyle, labelStyle };

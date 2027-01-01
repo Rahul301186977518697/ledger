@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, PlusCircle, Trash2 } from "lucide-react";
 import { aiValidate } from "../../ai.js";
-import { AiFieldError, Card, SectionTitle, ToneBadge, btnStyle, inputStyle, labelStyle, iconBtnStyle } from "../../components/ui.jsx";
-import { computeGoalStatus, fmt, uid } from "../finance/calculations.js";
+import { AiFieldError, BaseNumField, Card, NumField, SectionTitle, ToneBadge, btnStyle, inputStyle, labelStyle, iconBtnStyle } from "../../components/ui.jsx";
+import { computeGoalStatus, uid } from "../finance/calculations.js";
 import { localSanity } from "../expenses/localSanity.js";
 import { useMedia } from "../../hooks/useMedia.js";
+import { useCurrency } from "../finance/CurrencyContext.jsx";
 
 function Goals({ goals, addGoal, updateGoal, removeGoal }) {
+  const { currency, toBase, fromBase, fmt } = useCurrency();
   const [form, setForm] = useState({ name: "", targetAmount: "", savedAmount: "", deadline: "", monthlyContribution: "" });
   const [showForm, setShowForm] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -17,9 +19,9 @@ function Goals({ goals, addGoal, updateGoal, removeGoal }) {
 
   const commit = () => {
     addGoal({
-      id: uid(), name: form.name, targetAmount: Number(form.targetAmount),
-      savedAmount: Number(form.savedAmount) || 0, deadline: form.deadline,
-      monthlyContribution: Number(form.monthlyContribution) || 0
+      id: uid(), name: form.name, targetAmount: toBase(Number(form.targetAmount)),
+      savedAmount: toBase(Number(form.savedAmount) || 0), deadline: form.deadline,
+      monthlyContribution: toBase(Number(form.monthlyContribution) || 0)
     });
     setForm({ name: "", targetAmount: "", savedAmount: "", deadline: "", monthlyContribution: "" });
     setShowForm(false);
@@ -36,24 +38,24 @@ function Goals({ goals, addGoal, updateGoal, removeGoal }) {
     if (String(form.savedAmount).trim() !== "") fields.push({ name: "savedAmount", label: "Already saved toward the goal", value: String(form.savedAmount), kind: "money" });
     if (String(form.monthlyContribution).trim() !== "") fields.push({ name: "monthlyContribution", label: "Monthly contribution", value: String(form.monthlyContribution), kind: "monthly-money" });
     try {
-      const { results } = await aiValidate(fields);
+      const { results } = await aiValidate(fields, { currency });
       const bad = Object.fromEntries(Object.entries(results).filter(([, r]) => r.verdict === "reject"));
       if (Object.keys(bad).length) { setErrs(bad); return; }
       commit();
     } catch {
-      const localBad = localSanity(fields);
+      const localBad = localSanity(fields, currency);
       if (Object.keys(localBad).length) { setErrs(localBad); return; }
-      commit(); // AI out of reach — the basic checks (required fields) already passed
+      commit(); // Keep local checks as the offline fallback.
     } finally { setChecking(false); }
   };
 
   const checkContribution = async (g) => {
-    const v = Number(g.monthlyContribution);
+    const v = fromBase(g.monthlyContribution);
     if (!Number.isFinite(v) || v <= 0) return;
     try {
-      const { results } = await aiValidate([{ name: "v", label: `Monthly contribution for "${g.name}"`, value: String(v), kind: "monthly-money" }]);
+      const { results } = await aiValidate([{ name: "v", label: `Monthly contribution for "${g.name}"`, value: String(v), kind: "monthly-money" }], { currency });
       if (results.v?.verdict === "reject") setContribErr({ id: g.id, ...results.v });
-    } catch { /* inline tweak — low stakes */ }
+    } catch { /* Contribution edits remain available offline. */ }
   };
 
   return (
@@ -85,7 +87,7 @@ function Goals({ goals, addGoal, updateGoal, removeGoal }) {
               <div style={{ display: "grid", gridTemplateColumns: phone ? "1fr" : "1fr 1fr 1fr", gap: 12, marginTop: 14, fontSize: 13.5 }}>
                 <div><div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 13, color: "#4B535C", fontWeight: 600 }}>Needed / month</div><div style={{ fontVariantNumeric: "tabular-nums", color: "#1F2328" }}>{fmt(s.requiredMonthly)}</div></div>
                 <div><div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 13, color: "#4B535C", fontWeight: 600 }}>Putting in / month</div>
-                  <input type="number" value={g.monthlyContribution} onChange={(e) => { updateGoal(g.id, { monthlyContribution: Number(e.target.value) }); setContribErr(null); }}
+                  <BaseNumField label="" value={g.monthlyContribution} onChange={(value) => { updateGoal(g.id, { monthlyContribution: Number(value) || 0 }); setContribErr(null); }}
                     onBlur={() => checkContribution(g)}
                     style={{ ...inputStyle(), marginTop: 2, padding: "5px 8px", fontVariantNumeric: "tabular-nums" }} />
                   {contribErr && contribErr.id === g.id && <AiFieldError err={contribErr} />}
@@ -113,15 +115,11 @@ function Goals({ goals, addGoal, updateGoal, removeGoal }) {
                 <AiFieldError err={errs.name} />
               </div>
               <div>
-                <label style={labelStyle()}>Target amount
-                  <input type="number" style={inputStyle()} value={form.targetAmount} onChange={(e) => setForm({ ...form, targetAmount: e.target.value })} />
-                </label>
+                <NumField label="Target amount" value={form.targetAmount} onChange={(value) => setForm({ ...form, targetAmount: value })} />
                 <AiFieldError err={errs.targetAmount} />
               </div>
               <div>
-                <label style={labelStyle()}>Already saved
-                  <input type="number" style={inputStyle()} value={form.savedAmount} onChange={(e) => setForm({ ...form, savedAmount: e.target.value })} />
-                </label>
+                <NumField label="Already saved" value={form.savedAmount} onChange={(value) => setForm({ ...form, savedAmount: value })} />
                 <AiFieldError err={errs.savedAmount} />
               </div>
               <div>
@@ -131,9 +129,7 @@ function Goals({ goals, addGoal, updateGoal, removeGoal }) {
                 <AiFieldError err={errs.deadline} />
               </div>
               <div>
-                <label style={labelStyle()}>Monthly contribution
-                  <input type="number" style={inputStyle()} value={form.monthlyContribution} onChange={(e) => setForm({ ...form, monthlyContribution: e.target.value })} />
-                </label>
+                <NumField label="Monthly contribution" value={form.monthlyContribution} onChange={(value) => setForm({ ...form, monthlyContribution: value })} />
                 <AiFieldError err={errs.monthlyContribution} />
               </div>
             </div>

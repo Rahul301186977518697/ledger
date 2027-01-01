@@ -26,7 +26,9 @@ const KIND_ADVICE = {
   experience: "Experiences tend to beat stuff on the regret scale. The only real question is whether the timing works."
 };
 
-function analyzePurchase({ amount, category, item, want = 3 }, expenses, goals, settings, now = new Date()) {
+function analyzePurchase({ amount, category, item, want = 3 }, expenses, goals, settings, now = new Date(), currency = "USD", rate = 1) {
+  const money = (value) => fmt(value, currency, rate);
+  const moneyExact = (value) => fmt2(value, currency, rate);
   const amt = Number(amount) || 0;
   const risk = computeRisk(expenses, settings, now);
   const remainingBudget = risk.remaining;
@@ -114,14 +116,14 @@ function analyzePurchase({ amount, category, item, want = 3 }, expenses, goals, 
   } else {
     const after = remainingBudget - amt;
     if (after >= 0) {
-      advice.push(`Pay for it and ${fmt(after)} would be left to carry the last ${daysLeft} day${daysLeft === 1 ? "" : "s"} of the month — about ${fmt2(after / daysLeft)} a day.`);
+      advice.push(`Pay for it and ${money(after)} would be left to carry the last ${daysLeft} day${daysLeft === 1 ? "" : "s"} of the month — about ${moneyExact(after / daysLeft)} a day.`);
     } else {
-      advice.push(`The money isn't there: buying it now puts you ${fmt(-after)} into next month before the month even starts.`);
+      advice.push(`The money isn't there: buying it now puts you ${money(-after)} into next month before the month even starts.`);
     }
 
     if (remainingBudget < amt) {
-      // waiting doesn't fix being short — the actionable advice is a save-up plan
-      advice.push(`A cleaner path: set aside ${fmt2(amt / 4)} a week and buy it outright in about a month — no budget damage, no card hangover.`);
+      // Waiting cannot fix a budget shortfall.
+      advice.push(`A cleaner path: set aside ${moneyExact(amt / 4)} a week and buy it outright in about a month — no budget damage, no card hangover.`);
     } else if (waitDays === 3) advice.push("This costs more than a few days of spending money, so the 72-hour rule applies. Still want it Thursday? Then it's probably real.");
     else if (waitDays === 1) advice.push("Give it a day before pulling the trigger — a surprising number of wants don't survive a night's sleep.");
 
@@ -130,11 +132,11 @@ function analyzePurchase({ amount, category, item, want = 3 }, expenses, goals, 
     }
 
     if (catBudget > 0 && catSpent + amt > catBudget) {
-      advice.push(`${category} is already at ${fmt(catSpent)} of its ${fmt(catBudget)} line — this tips it over. Accept that knowingly, or trim somewhere else.`);
+      advice.push(`${category} is already at ${money(catSpent)} of its ${money(catBudget)} line — this tips it over. Accept that knowingly, or trim somewhere else.`);
     }
 
     if (want >= 4) advice.push("You clearly want this one — so the real question is timing, not desire. If the money works, don't guilt yourself out of it.");
-    else if (want <= 2) advice.push(`You're lukewarm about it. A ${fmt(amt)} "meh" is exactly the kind of purchase future-you returns — or worse, never does.`);
+    else if (want <= 2) advice.push(`You're lukewarm about it. A ${money(amt)} "meh" is exactly the kind of purchase future-you returns — or worse, never does.`);
 
     const kind = name ? (ITEM_HINTS.find((h) => h.re.test(name))?.kind) : null;
     if (kind && KIND_ADVICE[kind]) advice.push(KIND_ADVICE[kind]);

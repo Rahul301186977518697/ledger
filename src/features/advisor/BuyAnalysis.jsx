@@ -6,8 +6,10 @@ import { catColor, fmt, fmt2, getMonthExpenses, sum } from "../finance/calculati
 import { analyzePurchase, WANT_LEVELS } from "./purchaseAnalysis.js";
 import { localSanity } from "../expenses/localSanity.js";
 import { useMedia } from "../../hooks/useMedia.js";
+import { useCurrency } from "../finance/CurrencyContext.jsx";
 
 const TONE_BAR = { low: "#4E7A58", moderate: "#C08A2E", high: "#B45A44", over: "#8C3323", unset: "#9A937F" };
+const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 function chipStyle(selected, selectedBg) {
   return {
@@ -29,42 +31,44 @@ function BuyAnalysis({ expenses, goals, settings, income, cats }) {
   const [busy, setBusy] = useState(false);
   const [invalid, setInvalid] = useState(null);
   const narrow = useMedia("(max-width: 880px)");
+  const { currency, rate, toBase, fromBase, fmt, fmt2 } = useCurrency();
 
   const clearStale = () => { setResult(null); setInvalid(null); };
 
   const analyze = async () => {
     if (busy) return;
-    const amt = Number(amount);
-    if (!amount || !(amt > 0) || !Number.isFinite(amt)) return;
+    const displayAmount = Number(amount);
+    if (!amount || !(displayAmount > 0) || !Number.isFinite(displayAmount)) return;
     setBusy(true); clearStale();
-    // local engine computes the exact money facts; the AI supplies the judgment
-    const local = analyzePurchase({ amount: amt, category, item, want }, expenses, goals, settings);
+    const amt = toBase(displayAmount);
+    const local = analyzePurchase({ amount: amt, category, item, want }, expenses, goals, settings, new Date(), currency, rate);
     const moneyIn = sum(getMonthExpenses(income || []), "amount");
     try {
       const ai = await aiWorthIt({
         item: (item || "").trim() || category,
         category,
-        amount: amt,
+        amount: displayAmount,
+        currency,
         want,
         labels: ["budget fit", "this month's pace", `room in ${category}`, "goal impact", "hours of work", "how much you want it"],
         computed: {
-          remainingBudget: r2(local.remainingBudget),
+          remainingBudget: r2(fromBase(local.remainingBudget)),
           daysLeft: local.daysLeft,
           pctOfRemaining: local.pctOfRemaining === null ? null : Math.round(local.pctOfRemaining * 10) / 10,
           hoursOfWork: local.hoursOfWork === null ? null : Math.round(local.hoursOfWork * 10) / 10,
-          catSpent: r2(local.catSpent),
-          catBudget: r2(local.catBudget),
-          dailyAllowance: local.noBudget ? null : r2(Math.max(0, local.remainingBudget) / local.daysLeft),
+          catSpent: r2(fromBase(local.catSpent)),
+          catBudget: r2(fromBase(local.catBudget)),
+          dailyAllowance: local.noBudget ? null : r2(fromBase(Math.max(0, local.remainingBudget) / local.daysLeft)),
           monthlyPacePct: Math.round(local.risk.pct),
           goalImpacts: local.goalImpacts.map((g) => ({ name: g.name, delayDays: g.delayDays == null ? null : Math.round(g.delayDays) })),
           noBudget: local.noBudget,
-          moneyIn: r2(moneyIn)
+          moneyIn: r2(fromBase(moneyIn))
         }
       });
       if (ai.invalid) setInvalid(ai);
       else setResult({ ...local, score: ai.score, verdict: ai.verdict, tone: ai.tone, headline: ai.headline, advice: ai.advice, factors: ai.factors, engine: "ai", cached: ai.cached });
     } catch (e) {
-      const localBad = localSanity([{ name: "amount", label: "Cost", value: String(amt), kind: "money" }]);
+      const localBad = localSanity([{ name: "amount", label: "Cost", value: String(displayAmount), kind: "money" }], currency);
       if (localBad.amount) { setInvalid(localBad.amount); return; }
       setResult({
         ...local,

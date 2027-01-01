@@ -2,12 +2,14 @@ import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { TrendingUp } from "lucide-react";
 import { Card, SectionTitle } from "../../components/ui.jsx";
-import { categoryTotals, catColor, daysInMonth, fmt, getMonthExpenses, monthLabel } from "../finance/calculations.js";
+import { categoryTotals, catColor, daysInMonth, getMonthExpenses, monthLabel } from "../finance/calculations.js";
 import { detectTrends } from "../insights/detectTrends.js";
 import { useAiReview } from "../insights/useAiReview.js";
 import { useMedia } from "../../hooks/useMedia.js";
+import { useCurrency } from "../finance/CurrencyContext.jsx";
 
 function Analysis({ expenses, goals, settings, income }) {
+  const { currency, rate, fmt } = useCurrency();
   const monthExp = useMemo(() => getMonthExpenses(expenses), [expenses]);
   const totals = categoryTotals(monthExp);
   const pieData = Object.entries(totals).filter(([, v]) => v > 0).map(([name, value]) => ({ name, value }));
@@ -23,9 +25,9 @@ function Analysis({ expenses, goals, settings, income }) {
     return { day: d, cumulative: Math.round(cumulative), spend: Math.round(v) };
   }).filter((row) => Number(row.day) <= now.getDate());
 
-  const trends = detectTrends(expenses, income);
+  const trends = detectTrends(expenses, income, new Date(), currency, rate);
   const narrow = useMedia("(max-width: 880px)");
-  const review = useAiReview(expenses, goals, settings, income);
+  const review = useAiReview(expenses, goals, settings, income, currency, rate);
   const cap = (k) => (review.state === "ok" ? review.data?.captions?.[k] : null) || null;
   const spotted = review.state === "ok" && review.data?.notes?.length ? review.data.notes : trends;
   const capStyle = { fontFamily: "'Source Sans 3', sans-serif", fontSize: 13, color: "#6B737C", margin: "-4px 0 8px" };
@@ -56,7 +58,7 @@ function Analysis({ expenses, goals, settings, income }) {
             <LineChart data={lineData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E3E6E9" />
               <XAxis dataKey="day" fontSize={11} tick={{ fill: "#6B737C" }} />
-              <YAxis fontSize={11} tick={{ fill: "#6B737C" }} tickFormatter={(v) => `$${v}`} />
+              <YAxis fontSize={11} tick={{ fill: "#6B737C" }} tickFormatter={(v) => fmt(v)} />
               <Tooltip formatter={(v) => fmt(v)} labelFormatter={(l) => `Day ${l}`} />
               <Line type="monotone" dataKey="cumulative" stroke="#1F5C46" strokeWidth={2.5} dot={false} />
             </LineChart>
@@ -71,7 +73,7 @@ function Analysis({ expenses, goals, settings, income }) {
           <BarChart data={lineData}>
             <CartesianGrid strokeDasharray="3 3" stroke="#E3E6E9" />
             <XAxis dataKey="day" fontSize={11} tick={{ fill: "#6B737C" }} />
-            <YAxis fontSize={11} tick={{ fill: "#6B737C" }} tickFormatter={(v) => `$${v}`} />
+            <YAxis fontSize={11} tick={{ fill: "#6B737C" }} tickFormatter={(v) => fmt(v)} />
             <Tooltip formatter={(v) => fmt(v)} labelFormatter={(l) => `Day ${l}`} />
             <Bar dataKey="spend" fill="#4C6B72" radius={[3, 3, 0, 0]} />
           </BarChart>

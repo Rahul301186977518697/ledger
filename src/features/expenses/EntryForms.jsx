@@ -2,10 +2,12 @@ import { useState } from "react";
 import { CheckCircle2, Loader2, PlusCircle, TrendingDown, TrendingUp } from "lucide-react";
 import { aiValidate } from "../../ai.js";
 import { AiFieldError, Card, NumField, SectionTitle, btnStyle, inputStyle, iconBtnStyle } from "../../components/ui.jsx";
-import { CATEGORIES, SOURCES, catColor, fmt, localDateString, uid } from "../finance/calculations.js";
+import { CATEGORIES, SOURCES, catColor, localDateString, uid } from "../finance/calculations.js";
 import { localSanity } from "./localSanity.js";
+import { useCurrency } from "../finance/CurrencyContext.jsx";
 
 function AddExpense({ addExpense, addIncome, cats, mode, setMode }) {
+  const currency = useCurrency();
   return (
     <div>
       <SectionTitle
@@ -23,8 +25,8 @@ function AddExpense({ addExpense, addIncome, cats, mode, setMode }) {
         </button>
       </div>
       {mode === "income"
-        ? <IncomeForm addIncome={addIncome} />
-        : <ExpenseForm addExpense={addExpense} cats={cats} />}
+        ? <IncomeForm addIncome={addIncome} currency={currency} />
+        : <ExpenseForm addExpense={addExpense} cats={cats} currency={currency} />}
     </div>
   );
 }
@@ -41,7 +43,7 @@ function modeBtn(selected) {
   };
 }
 
-function ExpenseForm({ addExpense, cats }) {
+function ExpenseForm({ addExpense, cats, currency }) {
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("Food");
   const [date, setDate] = useState(() => localDateString());
@@ -63,19 +65,19 @@ function ExpenseForm({ addExpense, cats }) {
     ];
     if (note.trim()) fields.push({ name: "note", label: "Note", value: note.trim(), kind: "text" });
     const saveIt = () => {
-      addExpense({ id: uid(), amount: amt, category, date, note: note.trim() });
+      addExpense({ id: uid(), amount: currency.toBase(amt), category, date, note: note.trim() });
       setAmount(""); setNote("");
       setConfirm(true);
       setTimeout(() => setConfirm(false), 1800);
     };
     try {
-      const { results } = await aiValidate(fields);
+      const { results } = await aiValidate(fields, { currency: currency.currency });
       const bad = Object.fromEntries(Object.entries(results).filter(([, r]) => r.verdict === "reject"));
       if (Object.keys(bad).length) { setErrs(bad); return; }
       saveIt();
     } catch (e) {
-      // AI out of reach — the local sanity net still keeps impossible values out
-      const localBad = localSanity(fields);
+      // Keep local checks as the offline fallback.
+      const localBad = localSanity(fields, currency.currency);
       if (Object.keys(localBad).length) { setErrs(localBad); return; }
       saveIt();
       setSavedNote(e.code === "quota" ? "Daily AI quota used — saved after the basic checks." : "AI unreachable — saved after the basic checks.");
@@ -129,7 +131,7 @@ function ExpenseForm({ addExpense, cats }) {
   );
 }
 
-function IncomeForm({ addIncome }) {
+function IncomeForm({ addIncome, currency }) {
   const [amount, setAmount] = useState("");
   const [source, setSource] = useState("");
   const [other, setOther] = useState("");
@@ -157,19 +159,19 @@ function IncomeForm({ addIncome }) {
     ];
     if (note.trim()) fields.push({ name: "note", label: "Note", value: note.trim(), kind: "text" });
     const saveIt = () => {
-      addIncome({ id: uid(), source: finalSource, amount: amt, date, note: note.trim() });
+      addIncome({ id: uid(), source: finalSource, amount: currency.toBase(amt), date, note: note.trim() });
       setAmount(""); setNote(""); setOther(""); setSource("");
       setConfirm(true);
       setTimeout(() => setConfirm(false), 1800);
     };
     try {
-      const { results } = await aiValidate(fields);
+      const { results } = await aiValidate(fields, { currency: currency.currency });
       const bad = Object.fromEntries(Object.entries(results).filter(([, r]) => r.verdict === "reject"));
       if (Object.keys(bad).length) { setErrs(bad); return; }
       saveIt();
     } catch (e) {
-      // AI out of reach — the local sanity net still keeps impossible values out
-      const localBad = localSanity(fields);
+      // Keep local checks as the offline fallback.
+      const localBad = localSanity(fields, currency.currency);
       if (Object.keys(localBad).length) { setErrs(localBad); return; }
       saveIt();
       setSavedNote(e.code === "quota" ? "Daily AI quota used — saved after the basic checks." : "AI unreachable — saved after the basic checks.");

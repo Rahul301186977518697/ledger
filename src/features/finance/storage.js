@@ -7,6 +7,8 @@ const STORAGE_LABELS = {
   "finance:income": "income entries",
   "finance:customCats": "custom categories",
   "finance:onboarded": "setup status",
+  "finance:currency": "display currency",
+  "finance:exchange-rate": "exchange rate",
   "finance:ai:config:v2": "AI settings",
   "finance:ai:usage": "AI request history",
   "finance:ai:cache": "AI response cache"

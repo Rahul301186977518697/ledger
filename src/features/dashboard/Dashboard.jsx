@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 import { ArrowRight, CheckCircle2, AlertTriangle, PlusCircle, Trash2, TrendingUp } from "lucide-react";
 import { Card, SectionTitle, ToneBadge, btnStyle, iconBtnStyle, AiBusyLine, AiQuotaNote } from "../../components/ui.jsx";
-import { computeRisk, categoryTotals, fmt, fmt2, getMonthExpenses, monthLabel, catColor, sum } from "../finance/calculations.js";
+import { computeRisk, categoryTotals, getMonthExpenses, monthLabel, catColor, sum } from "../finance/calculations.js";
 import { detectTrends } from "../insights/detectTrends.js";
 import { useAiReview } from "../insights/useAiReview.js";
 import { useMedia } from "../../hooks/useMedia.js";
+import { useCurrency } from "../finance/CurrencyContext.jsx";
 
 function MoneyInStrip({ income, spent, onAdd, removeIncome }) {
+  const { fmt, fmt2 } = useCurrency();
   const total = sum(getMonthExpenses(income, new Date()), "amount");
   const recent = [...income].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 3);
   const net = total - spent;
@@ -52,13 +54,14 @@ function MoneyInStrip({ income, spent, onAdd, removeIncome }) {
 }
 
 function Dashboard({ expenses, goals, settings, income, removeIncome, goAdd, setTab }) {
+  const { currency, rate, fmt, fmt2 } = useCurrency();
   const risk = useMemo(() => computeRisk(expenses, settings), [expenses, settings]);
-  const trends = useMemo(() => detectTrends(expenses, income), [expenses, income]);
+  const trends = useMemo(() => detectTrends(expenses, income, new Date(), currency, rate), [expenses, income, currency, rate]);
   const totals = useMemo(() => categoryTotals(getMonthExpenses(expenses)), [expenses]);
   const topCats = Object.entries(totals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const recent = [...expenses].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
   const narrow = useMedia("(max-width: 880px)");
-  const review = useAiReview(expenses, goals, settings, income);
+  const review = useAiReview(expenses, goals, settings, income, currency, rate);
   const noticed = review.state === "ok" && review.data?.notes?.length
     ? review.data.notes
     : trends.slice(0, 3);

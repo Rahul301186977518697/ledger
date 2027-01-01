@@ -20,8 +20,19 @@ const catColor = (c) => CATEGORY_COLOR[c] || CUSTOM_PALETTE[strHash(c) % CUSTOM_
 const DAY_MS = 86400000;
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const fmt = (n) => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString();
-const fmt2 = (n) => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
+const currencyFactor = (currency, usdToInr) => {
+  if (currency !== "INR") return 1;
+  if (!Number.isFinite(usdToInr) || usdToInr <= 0) throw new RangeError("A positive USD/INR rate is required.");
+  return usdToInr;
+};
+const toDisplayCurrency = (amount, currency = "USD", usdToInr = 1) => Number(amount) * currencyFactor(currency, usdToInr);
+const toBaseCurrency = (amount, currency = "USD", usdToInr = 1) => Number(amount) / currencyFactor(currency, usdToInr);
+const fmt = (n, currency = "USD", usdToInr = 1) => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+  style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 0
+}).format(Math.round(toDisplayCurrency(n, currency, usdToInr)));
+const fmt2 = (n, currency = "USD", usdToInr = 1) => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+  style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2
+}).format(toDisplayCurrency(n, currency, usdToInr));
 const daysInMonth = (d) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
 const localDateString = (date = new Date()) => {
   const year = date.getFullYear();
@@ -82,4 +93,4 @@ function computeGoalStatus(goal, now = new Date()) {
 }
 
 
-export { CATEGORIES, CATEGORY_COLOR, CUSTOM_PALETTE, DAY_MS, SOURCES, catColor, categoryTotals, computeGoalStatus, computeRisk, daysInMonth, fmt, fmt2, getMonthExpenses, localDateString, monthLabel, sameMonth, strHash, sum, uid };
+export { CATEGORIES, CATEGORY_COLOR, CUSTOM_PALETTE, DAY_MS, SOURCES, catColor, categoryTotals, computeGoalStatus, computeRisk, daysInMonth, fmt, fmt2, getMonthExpenses, localDateString, monthLabel, sameMonth, strHash, sum, toBaseCurrency, toDisplayCurrency, uid };

@@ -1,12 +1,14 @@
 import { useMemo } from "react";
-import { TrendingUp } from "lucide-react";
+import { Info, TrendingUp } from "lucide-react";
 import { AiBusyLine, AiFieldError, AiQuotaNote, Card, SectionTitle, ToneBadge } from "../../components/ui.jsx";
 import { detectTrends } from "./detectTrends.js";
 import { useAiReview } from "./useAiReview.js";
+import { useCurrency } from "../finance/CurrencyContext.jsx";
 
 function InsightsView({ expenses, goals, settings, income }) {
-  const review = useAiReview(expenses, goals, settings, income);
-  const trends = useMemo(() => detectTrends(expenses, income), [expenses, income]);
+  const { currency, rate } = useCurrency();
+  const review = useAiReview(expenses, goals, settings, income, currency, rate);
+  const trends = useMemo(() => detectTrends(expenses, income, new Date(), currency, rate), [expenses, income, currency, rate]);
   const aiNotes = review.state === "ok" ? (review.data?.notes || []) : null;
   const sevBadge = (s) => (s === "high" ? "worth attention" : s === "moderate" ? "keep an eye" : "fyi");
   const sevTone = (s) => (s === "high" ? "high" : s === "moderate" ? "moderate" : "low");

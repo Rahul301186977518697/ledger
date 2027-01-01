@@ -1,18 +1,6 @@
 import { notifyStorageWarning } from "./features/finance/storage.js";
 import { localDateString } from "./features/finance/calculations.js";
 
-/* -------------------------------------------------------------------------
-   The AI brain for Ledger — talks to OpenRouter with a strict daily budget.
-
-   Rules it lives by:
-   - 50 requests a day, no exceptions (mirrors OpenRouter's free-tier cap)
-   - identical requests are answered from a local cache and cost nothing
-   - parallel views asking for the same thing share one request
-   - if a model is busy, fall through to the next one
-   - if the AI is unreachable/out of quota, callers fall back to built-in
-     estimates so the app never bricks
--------------------------------------------------------------------------- */
-
 const DEFAULT_CONFIG = {
   key: "",
   model: "google/gemma-4-31b-it:free"
@@ -45,7 +33,7 @@ function lsSet(key, value) {
 }
 
 export function aiGetConfig() {
-  try { window.localStorage.removeItem(LEGACY_CONFIG_STORAGE_KEY); } catch { /* best effort */ }
+  try { window.localStorage.removeItem(LEGACY_CONFIG_STORAGE_KEY); } catch { /* Legacy cleanup must not block current settings. */ }
   return { ...DEFAULT_CONFIG, ...lsGet(CONFIG_STORAGE_KEY, {}) };
 }
 export function aiSetConfig(patch) {
@@ -92,7 +80,7 @@ function cacheSet(k, data) {
   lsSet("finance:ai:cache", Object.fromEntries(trimmed));
 }
 
-/* parallel views asking the same question share one request */
+// Deduplicate concurrent identical requests.
 const inflight = {};
 
 function extractJSON(text) {
@@ -216,10 +204,10 @@ async function chatJSON(kind, system, user, { maxTokens = 1600, temperature = 0.
 const VALIDATOR_SYSTEM =
   "You are the careful validation brain of a personal-finance ledger app used by one person for their own money. " +
   "For each field you are given, judge whether the typed value is realistic for that kind of entry in everyday personal finance. " +
-  "Reject impossible or absurd values: typo-scale magnitudes (a lunch for $9,999,999; a budget of 9999999999999999999), " +
+  "Use the currency code in the payload. Reject impossible or absurd values, such as a lunch costing 999999999 or a " +
+  "budget of 9999999999999999999, " +
   "negative amounts where they cannot be, nonsense or keyboard-mash text, impossible dates (far past or far future), " +
-  "and values wildly out of scale for what they claim to be. Accept unusual-but-possible values — a $2,600 laptop or a " +
-  "$70 dinner once in a while can be real; you judge realism, not wisdom. " +
+  "and values wildly out of scale for what they claim to be. Accept unusual-but-possible values; judge realism, not wisdom. " +
   "Keep 'reason' to one short plain-spoken sentence, and put a concrete corrected value in 'suggestion' (or '' if none). " +
   "'summary' is one short sentence about the whole batch. " +
   "Respond with ONLY compact JSON, no markdown fences: " +
@@ -228,6 +216,7 @@ const VALIDATOR_SYSTEM =
 const WORTHIT_SYSTEM =
   "You are the honest purchase advisor inside a personal-finance ledger app. You receive one item, its price, how much " +
   "the person wants it (1-5) and exact precomputed money facts; you judge whether buying it is worth it for them right now. " +
+  "Use the currency code in the payload for all money references. " +
   "Use the 'factorLabels' array as the exact six factor labels, in order, each factor with 'v' (0 to 1) and a short 'note' " +
   "explaining your weighing for THIS case using the real numbers. 'advice' is 3-6 short plain-spoken lines specific to this " +
   "item, its price, category room, goal impact and days left — most important line first, no filler. 'headline' is one " +
@@ -240,6 +229,7 @@ const WORTHIT_SYSTEM =
 
 const REVIEW_SYSTEM =
   "You are the quiet analytical brain of a personal-finance ledger app, writing for the one person whose ledger this is. " +
+  "Use the currency code in the payload for all money references. " +
   "Look at this month's numbers and notice what actually matters: pace against budget, category spikes, goal tension, small " +
   "leaks, weekday/weekend rhythm, and — when an 'income' block is in the payload — how money in stacks up against money out. " +
   "Plain-spoken, warm, honest, zero jargon, no platitudes, and never invent numbers that are " +
@@ -249,7 +239,6 @@ const REVIEW_SYSTEM =
   "Respond with ONLY compact JSON, no markdown fences: " +
   '{"summary":string,"captions":{"category":string,"trend":string,"daily":string},"notes":[{"title":string,"detail":string,"severity":string}]}';
 
-/* Validate a batch of user-entered fields. fields: [{name,label,value,kind}] */
 export async function aiValidate(fields, context = {}) {
   const payload = {
     today: localDateString(),
@@ -282,11 +271,11 @@ const VERDICT_BANDS = [
 ];
 const clamp01 = (n) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0.5));
 
-/* Throws on quota, network, or response errors; BuyAnalysis uses its local engine. */
-export async function aiWorthIt({ item, category, amount, want, labels, computed }) {
+// The caller uses the local analysis when an AI request fails.
+export async function aiWorthIt({ item, category, amount, currency = "USD", want, labels, computed }) {
   const payload = {
     today: localDateString(),
-    currency: "USD",
+    currency,
     item, category, amount, want,
     factorLabels: labels,
     computed
@@ -336,8 +325,7 @@ export async function aiWorthIt({ item, category, amount, want, labels, computed
   };
 }
 
-/* Month review: one cached call powers the dashboard summary, chart
-   captions and the insights notes. */
+// One cached review keeps dashboard and insights observations consistent.
 export async function aiMonthReview(payload) {
   const { data, cached } = await chatJSON("month-review", REVIEW_SYSTEM, JSON.stringify(payload), { maxTokens: 2600 });
   const notes = (Array.isArray(data.notes) ? data.notes : [])

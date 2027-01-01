@@ -1,6 +1,7 @@
-import { DAY_MS, categoryTotals, fmt, getMonthExpenses, sum } from "../finance/calculations.js";
+import { DAY_MS, categoryTotals, fmt, getMonthExpenses, sum, toBaseCurrency } from "../finance/calculations.js";
 
-function detectTrends(expenses, income = [], now = new Date()) {
+function detectTrends(expenses, income = [], now = new Date(), currency = "USD", rate = 1) {
+  const money = (amount) => fmt(amount, currency, rate);
   const trends = [];
   const thisMonth = getMonthExpenses(expenses, now);
   const lastMonthRef = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -23,7 +24,7 @@ function detectTrends(expenses, income = [], now = new Date()) {
   if (weAvg > 0 && wdAvg > 0 && weAvg > wdAvg * 1.3) {
     trends.push({
       type: "pattern", severity: "moderate", title: "Weekends cost more",
-      detail: `You average ${fmt(weAvg)}/day on weekends versus ${fmt(wdAvg)}/day on weekdays this month.`
+      detail: `You average ${money(weAvg)}/day on weekends versus ${money(wdAvg)}/day on weekdays this month.`
     });
   }
 
@@ -34,7 +35,7 @@ function detectTrends(expenses, income = [], now = new Date()) {
       const change = Math.round(((curCat[c] - prevCat[c]) / prevCat[c]) * 100);
       trends.push({
         type: "category", severity: "moderate", title: `${c} spending is climbing`,
-        detail: `Up ${change}% versus last month (${fmt(prevCat[c])} → ${fmt(curCat[c])}).`
+        detail: `Up ${change}% versus last month (${money(prevCat[c])} → ${money(curCat[c])}).`
       });
     }
   });
@@ -45,16 +46,16 @@ function detectTrends(expenses, income = [], now = new Date()) {
     trends.push({
       type: "pattern", severity: net < 0 ? "moderate" : "low",
       title: net < 0 ? "Spending is outpacing money in" : `Keeping about ${Math.round((Math.max(0, net) / inTotal) * 100)}% of what comes in`,
-      detail: `${fmt(inTotal)} came in this month and ${fmt(sum(thisMonth, "amount"))} went out — a net of ${net < 0 ? fmt(net) : "+" + fmt(net)} so far.`
+      detail: `${money(inTotal)} came in this month and ${money(sum(thisMonth, "amount"))} went out — a net of ${net < 0 ? money(net) : "+" + money(net)} so far.`
     });
   }
 
-  const small = thisMonth.filter((e) => Number(e.amount) < 10);
+  const small = thisMonth.filter((e) => Number(e.amount) < toBaseCurrency(10, currency, rate));
   const smallSum = sum(small, "amount");
   if (small.length >= 8) {
     trends.push({
       type: "habit", severity: "low", title: "Small purchases are adding up",
-      detail: `${small.length} purchases under $10 this month total ${fmt(smallSum)}.`
+      detail: `${small.length} purchases under ${money(toBaseCurrency(10, currency, rate))} this month total ${money(smallSum)}.`
     });
   }
 
