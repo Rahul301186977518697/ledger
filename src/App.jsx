@@ -155,9 +155,11 @@ function App() {
   return (
     <div className="paper-bg" style={{ fontFamily: "'Source Sans 3', sans-serif", minHeight: "100vh" }}>
       <style>{GLOBAL_CSS}</style>
-      <div style={{ maxWidth: 1000, margin: "16px auto 0", padding: phone ? "0 14px" : "0 36px" }}>
-        <StorageWarning message={storageWarning} onDismiss={() => setStorageWarning("")} />
-      </div>
+      {storageWarning && (
+        <div style={{ maxWidth: 1000, margin: "16px auto 0", padding: phone ? "0 14px" : "0 36px" }}>
+          <StorageWarning message={storageWarning} onDismiss={() => setStorageWarning("")} />
+        </div>
+      )}
       {phone && (
         <div className="sidebar-ink" style={{ position: "sticky", top: 0, zIndex: 40, display: "flex", alignItems: "center", gap: 9, padding: "13px 16px 11px", borderBottom: "1px solid rgba(255,255,255,.16)" }}>
           <Wallet size={19} color="#FFFFFF" />
